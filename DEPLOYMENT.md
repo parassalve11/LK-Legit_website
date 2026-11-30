@@ -1,471 +1,236 @@
-# Deploying Trade With LK Legist
+# 🖥️ IB Frontend — Server Access & Deployment Guide
 
-Step-by-step for the Ubuntu server at `157.245.201.61`. Written for a first
-deployment — run the commands in order, top to bottom.
-
----
-
-## ⚠️ Read this first — this project deploys differently to your others
-
-Your other projects are **Django + React**: React is built into a static `dist/`
-folder and Apache serves the files directly.
-
-**This project is Next.js.** It renders pages on the server, so it needs a
-**Node process running all the time** (like your Django/gunicorn services), and
-Apache just forwards traffic to it.
-
-| Your Django/React projects | This project |
-|---|---|
-| Apache serves `frontend/dist/` | Apache forwards everything to Node |
-| gunicorn on port 800X for the API | `next start` on port **8004** for everything |
-| `python manage.py migrate` | `npm run db:migrate` |
-| `createsuperuser` | `npm run db:seed` |
-
-There is **no `dist/` folder** and no separate frontend/backend. One app.
-
-**Node version:** the server has v20.20.2. Next.js 16 needs ≥ 20.9.0. ✅
+> **Status:** deployed and live at **https://partner.bytefx.com**
+> (first deployed 2026-08-17)
 
 ---
 
-## Step 1 — Create the database and its own user
+## ⚠️ The one thing you must understand first
 
-Do **not** use the MySQL `root` account for the app. If the site is ever
-compromised, root hands over every database on the server — including your live
-CRMs. This creates a user that can only touch this one database.
+**The portal and the API share a hostname and a server.**
+
+`partner.bytefx.com` is a single Apache vhost that does two jobs:
+
+```
+https://partner.bytefx.com/            →  static SPA   (/var/www/ib_portal/dist)
+https://partner.bytefx.com/api/...     →  FastAPI      (127.0.0.1:8010, uvicorn)
+```
+
+Before this deploy, that vhost proxied **everything** to the API. The deploy
+took over `/` and left the API's paths proxied. **If you ever rewrite this
+vhost and forget the `ProxyPass` lines, you take the API down** — and with it
+the portal, plus anything else calling that API.
+
+This is safe only because the backend claims a clean set of paths:
+
+- all **204** of its documented routes live under `/api` (verified from
+  `openapi.json`, not assumed)
+- FastAPI additionally serves `/docs`, `/redoc`, `/openapi.json`
+- there is a `/health` check
+- **`/` returns 404** on the backend — nothing was displaced by the SPA
+
+A useful side effect of sharing the origin: **there is no CORS to configure.**
+
+---
+
+## What this project is
+
+A static single-page app — built HTML, JS, and CSS. It has **no** backend
+process of its own:
+
+| The Django/FastAPI projects on this box need | IB Frontend needs |
+| --- | --- |
+| Python venv, `requirements.txt` | ❌ none |
+| MySQL database + migrations | ❌ none |
+| gunicorn / uvicorn + a `systemd` service | ❌ none |
+| A port of its own (8000/8002/8003/8010) | ❌ none |
+| `ProxyPass` for **its own** backend | ❌ none |
+
+The `ProxyPass` lines in its vhost belong to the **pre-existing API**, not to
+this project. Nothing here starts, restarts, or monitors a service.
+
+---
+
+## Server details
+
+| Detail | Value |
+| --- | --- |
+| IP | `157.245.201.61` |
+| OS | Ubuntu 24.04.4 LTS |
+| Web server | Apache 2.4.58 (Nginx installed but disabled) |
+| Node.js | v20.20.2 |
+| Portal files | `/var/www/ib_portal/dist` |
+| vhost | `/etc/apache2/sites-available/001-partner.bytefx.com-le-ssl.conf` |
+| API backend | `atlas.service` — uvicorn on `127.0.0.1:8010` (**not** managed by this project) |
+
+The API is `atlas.service` ("ByteFX ATLAS FastAPI Backend"), with
+`atlas-celery-worker` and `atlas-celery-beat` alongside it. Deploying the
+portal never touches any of them — if the API is down, that is a separate
+problem with a separate owner.
 
 ```bash
 ssh root@157.245.201.61
-mysql -u root -p
-```
-
-Enter your MySQL root password when prompted, then:
-
-```sql
-CREATE DATABASE lk_legist CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-
-CREATE USER 'lk_legist'@'localhost' IDENTIFIED BY 'ChooseAStrongPassword123';
-
-GRANT ALL PRIVILEGES ON lk_legist.* TO 'lk_legist'@'localhost';
-FLUSH PRIVILEGES;
-EXIT;
-```
-
-> **Pick a password with no `@ : / ? # [ ] %` characters.** Those have special
-> meaning inside a database URL and must otherwise be escaped. Letters and
-> numbers are safest.
-
-Check it worked:
-
-```bash
-mysql -u lk_legist -p lk_legist -e "SELECT 'connected' AS status;"
 ```
 
 ---
 
-## Step 2 — Your database link (`DATABASE_URL`)
+## Read before you touch anything
 
-This is the "database link" the app needs. The format is:
+1. **This server hosts other live sites** — `crm.infokatta.com`,
+   `crm.tradingkatta.com`, `rewards.bytefx.com`, `mtkitservice.com` and more.
+   A broken vhost takes down every site on the box. **Always** run
+   `apache2ctl configtest` before `systemctl reload apache2`.
+2. **Never `pkill`.** It kills other projects' processes. This project has
+   none, so you never need to.
+3. **Mock preview is ON in this build, deliberately** — it is a review
+   deployment. Anyone signed in can toggle **generated sample data over the
+   Dashboard and Reports screens**; a loud "MOCK PREVIEW" banner shows while it
+   is active, but a figure on those screens is not necessarily real.
 
-```
-mysql://USERNAME:PASSWORD@HOST:PORT/DATABASE_NAME
-```
-
-**On the server** (the app and MySQL are on the same machine, so the host is
-`127.0.0.1`):
-
-```
-mysql://lk_legist:ChooseAStrongPassword123@127.0.0.1:3306/lk_legist
-```
-
-That's it — swap in the password you chose in Step 1.
-
-### If your password contains special characters
-
-They must be percent-encoded, or the link is read wrongly:
-
-| Character | Write it as |
-|---|---|
-| `@` | `%40` |
-| `:` | `%3A` |
-| `/` | `%2F` |
-| `#` | `%23` |
-| `%` | `%25` |
-
-Example — the password `Infokatta@7788` becomes:
-
-```
-mysql://root:Infokatta%407788@127.0.0.1:3306/lk_legist
-```
-
-(This is the same `@` problem your deployment guide flags for Python.)
+   **Before real partners use the portal:** set
+   `VITE_ENABLE_MOCK_PREVIEW=false` in `.env.production`, rebuild, redeploy.
+   The value is compiled into the bundle — editing anything on the server does
+   nothing.
+4. **The port-80 vhost is deliberately untouched.** It already 301s to HTTPS,
+   so its `ProxyPass` is dead config. Left alone to keep the diff minimal.
 
 ---
 
-## Step 3 — Upload the project
-
-From **your Windows machine**, in the project folder:
+## Redeploying (the normal case)
 
 ```bash
-cd "C:\Projects\IB_Websites\Trade With Lk"
+cd Atlas/IB_Frontend
+npm run build          # reads .env.production
 
-scp -r Trade-With-LK-Legist root@157.245.201.61:/var/www/lk_legist
+tar -czf - -C dist . | ssh root@157.245.201.61 \
+  'rm -rf /var/www/ib_portal/dist.new && mkdir -p /var/www/ib_portal/dist.new \
+   && tar -xzf - -C /var/www/ib_portal/dist.new \
+   && rm -rf /var/www/ib_portal/dist.prev \
+   && mv /var/www/ib_portal/dist /var/www/ib_portal/dist.prev \
+   && mv /var/www/ib_portal/dist.new /var/www/ib_portal/dist \
+   && chown -R www-data:www-data /var/www/ib_portal'
 ```
 
-> If `scp` is slow, zip it first and skip `node_modules` — it is reinstalled on
-> the server anyway and is the bulk of the size.
+**No Apache reload. No service restart.** Files are served straight off disk.
 
-Alternatively, if the project is in git:
+The swap is staged through `dist.new` so a failed upload never leaves a
+half-written site live, and the previous build is kept as `dist.prev`.
+
+### Instant revert to the previous build
 
 ```bash
-ssh root@157.245.201.61
-cd /var/www
-git clone <your-repo-url> lk_legist
+ssh root@157.245.201.61 \
+  'rm -rf /var/www/ib_portal/dist && mv /var/www/ib_portal/dist.prev /var/www/ib_portal/dist \
+   && chown -R www-data:www-data /var/www/ib_portal'
 ```
 
 ---
 
-## Step 4 — Install dependencies and create `.env`
+## Verifying a deploy
+
+Run these after every deploy. The first two matter most — they prove the SPA
+did **not** swallow the API.
 
 ```bash
-ssh root@157.245.201.61
-cd /var/www/lk_legist
-
-# Remove anything copied up from Windows — these must be rebuilt on Linux
-rm -rf node_modules .next
-
-npm install
+curl -s -o /dev/null -w "%{http_code}\n" https://partner.bytefx.com/api/v1/clients   # 401  (alive, auth required)
+curl -s -o /dev/null -w "%{http_code}\n" https://partner.bytefx.com/docs             # 200
+curl -s -o /dev/null -w "%{http_code}\n" https://partner.bytefx.com/health           # 200
+curl -s -o /dev/null -w "%{http_code}\n" https://partner.bytefx.com/                 # 200  (SPA)
+curl -s -o /dev/null -w "%{http_code}\n" https://partner.bytefx.com/clients          # 200  (deep link → index.html)
 ```
 
-Generate a session secret and copy the output:
-
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-```
-
-Create the environment file:
-
-```bash
-nano .env
-```
-
-Paste this, replacing the two placeholder values:
-
-```bash
-DATABASE_URL="mysql://lk_legist:ChooseAStrongPassword123@127.0.0.1:3306/lk_legist"
-SESSION_SECRET="paste-the-long-random-string-from-above"
-
-# Your admin login — used once by the seed, then you can delete these lines
-ADMIN_EMAIL="you@example.com"
-ADMIN_PASSWORD="ChooseYourAdminPassword"
-
-# Optional: live market news. Leave empty and the site shows built-in articles.
-FINNHUB_API_KEY=""
-
-NODE_ENV="production"
-```
-
-Save with `Ctrl+O`, `Enter`, then `Ctrl+X`.
-
-Lock the file down so only root can read it:
-
-```bash
-chmod 600 .env
-```
+A **404 on `/api/v1/clients` means the SPA fallback ate the API** — restore the
+vhost backup immediately (below).
 
 ---
 
-## Step 5 — Create the tables and load your content
+## The vhost
 
-```bash
-cd /var/www/lk_legist
-
-npx prisma migrate deploy   # creates the tables
-npm run db:seed             # loads your website content + creates your login
-```
-
-You should see a list of ticks ending with `Admin user ready: you@example.com`.
-
-> **`migrate deploy` vs `migrate dev`:** use `deploy` on the server. It only
-> applies existing migrations and never prompts or resets data. `migrate dev`
-> is for your own machine.
-
-Once seeded, remove the admin password from `.env`:
-
-```bash
-nano .env    # delete the ADMIN_EMAIL and ADMIN_PASSWORD lines
-```
-
----
-
-## Step 6 — Build the site
-
-```bash
-cd /var/www/lk_legist
-npm run build
-```
-
-Wait for `✓ Compiled successfully`. Quick test that it starts:
-
-```bash
-npx next start -p 8004
-```
-
-Open another terminal and check:
-
-```bash
-curl -I http://127.0.0.1:8004
-```
-
-You want `HTTP/1.1 200 OK`. Press `Ctrl+C` to stop the test.
-
----
-
-## Step 7 — Keep it running with systemd
-
-This is the equivalent of your `hrms` and `mtk` services.
-
-```bash
-nano /etc/systemd/system/lk-legist.service
-```
-
-Paste:
-
-```ini
-[Unit]
-Description=Trade With LK Legist (Next.js)
-After=network.target mariadb.service
-
-[Service]
-Type=simple
-User=www-data
-WorkingDirectory=/var/www/lk_legist
-EnvironmentFile=/var/www/lk_legist/.env
-Environment=NODE_ENV=production
-Environment=PORT=8004
-ExecStart=/usr/bin/npm run start
-Restart=always
-RestartSec=10
-StandardOutput=journal
-StandardError=journal
-
-[Install]
-WantedBy=multi-user.target
-```
-
-`www-data` must be able to read the app:
-
-```bash
-chown -R www-data:www-data /var/www/lk_legist
-chmod 600 /var/www/lk_legist/.env
-chown www-data:www-data /var/www/lk_legist/.env
-```
-
-Start it:
-
-```bash
-systemctl daemon-reload
-systemctl enable lk-legist
-systemctl start lk-legist
-systemctl status lk-legist
-```
-
-You want `active (running)`. Live logs:
-
-```bash
-journalctl -u lk-legist -f
-```
-
----
-
-## Step 8 — Point Apache at it
-
-Enable the proxy modules (harmless if already on):
-
-```bash
-a2enmod proxy proxy_http headers rewrite
-```
-
-Create the site config:
-
-```bash
-nano /etc/apache2/sites-available/lk-legist.conf
-```
-
-Paste, replacing `yourdomain.com`:
+Live at `/etc/apache2/sites-available/001-partner.bytefx.com-le-ssl.conf`.
+The shape that matters:
 
 ```apache
-<VirtualHost *:80>
-    ServerName yourdomain.com
-    ServerAlias www.yourdomain.com
+DocumentRoot /var/www/ib_portal/dist
 
-    # Next.js renders on the server, so everything goes to Node.
-    # Do NOT set a DocumentRoot — there are no static files to serve.
-    ProxyPreserveHost On
-    ProxyPass        / http://127.0.0.1:8004/
-    ProxyPassReverse / http://127.0.0.1:8004/
+# These five prefixes stay with the API. Matched before the document root, so
+# they never reach the filesystem and can never hit the SPA fallback.
+ProxyPass        /api/          http://127.0.0.1:8010/api/  ... upgrade=websocket
+ProxyPassReverse /api/          http://127.0.0.1:8010/api/
+#   ... and /docs, /redoc, /openapi.json, /health
 
-    # Pass the real visitor IP through
-    RequestHeader set X-Forwarded-Proto "http"
+<Directory /var/www/ib_portal/dist>
+    # React Router owns every remaining path: anything that is not a real file
+    # returns index.html, or a refresh on /clients 404s.
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule . /index.html [L]
+</Directory>
 
-    ErrorLog  ${APACHE_LOG_DIR}/lk-legist-error.log
-    CustomLog ${APACHE_LOG_DIR}/lk-legist-access.log combined
-</VirtualHost>
+# Vite content-hashes asset filenames, so they cache forever. index.html must
+# not, or a returning user keeps booting the previous bundle.
 ```
 
-**Always test before reloading** — a broken config takes down your live CRMs too:
+Requires `rewrite`, `headers`, `proxy_http`, `proxy_wstunnel` — all already
+enabled.
+
+### Restoring the pre-deploy vhost
 
 ```bash
-a2ensite lk-legist
-apache2ctl configtest
+ssh root@157.245.201.61 \
+  'cp /root/vhost-backup-20260817-125259/001-partner.bytefx.com-le-ssl.conf \
+      /etc/apache2/sites-available/ && apache2ctl configtest && systemctl reload apache2'
 ```
 
-Only if it says `Syntax OK`:
-
-```bash
-systemctl reload apache2
-```
+That returns `partner.bytefx.com` to proxying everything to the API, i.e. the
+portal disappears but the API is untouched.
 
 ---
 
-## Step 9 — DNS
+## Environment flags
 
-In your domain registrar, add an **A record**:
+`npm run build` reads `.env.production`, which overrides the local `.env`.
+Values are **compiled into the bundle** — changing them on the server has no
+effect; you must rebuild.
 
-| Type | Name | Value |
-|---|---|---|
-| A | `@` | `157.245.201.61` |
-| A | `www` | `157.245.201.61` |
+| Variable | Production value |
+| --- | --- |
+| `VITE_API_BASE_URL` | `https://partner.bytefx.com/api/v1` |
+| `VITE_WS_BASE_URL` | `wss://partner.bytefx.com` |
+| `VITE_WS_ROUTE` | *(empty — WebSocket is disabled)* |
+| `VITE_ENABLE_MOCK_PREVIEW` | `true` ⚠️ review build |
+| `VITE_ENABLE_DEMO_AUTH` | `false` |
 
-Wait a few minutes, then confirm it points at the server:
-
-```bash
-dig +short yourdomain.com
-```
-
-Do not continue to SSL until this returns `157.245.201.61`.
-
----
-
-## Step 10 — HTTPS
-
-```bash
-certbot --apache -d yourdomain.com -d www.yourdomain.com
-```
-
-Choose **redirect HTTP to HTTPS** when asked. Then update the forwarded
-protocol header so the app knows it is on HTTPS:
-
-```bash
-nano /etc/apache2/sites-available/lk-legist-le-ssl.conf
-```
-
-Change the line to:
-
-```apache
-RequestHeader set X-Forwarded-Proto "https"
-```
-
-```bash
-apache2ctl configtest && systemctl reload apache2
-```
-
----
-
-## Final checks
-
-```bash
-systemctl status lk-legist          # active (running)
-curl -I https://yourdomain.com      # 200 OK
-```
-
-In a browser:
-
-- [ ] Home page loads, coin spins on its podium
-- [ ] LK logo shows in the browser tab (favicon)
-- [ ] Menu links jump to the right sections
-- [ ] Contact form submits and shows a success message
-- [ ] `/admin` redirects to `/admin/login`
-- [ ] You can sign in with the email + password from Step 4
-- [ ] Editing a section and saving changes the public site
-- [ ] Your submitted message appears under **Contact Enquiries**
-- [ ] Existing sites still work: `crm.infokatta.com`, `crm.tradingkatta.com`
-
----
-
-## Deploying changes later
-
-```bash
-ssh root@157.245.201.61
-cd /var/www/lk_legist
-
-git pull                      # or scp the changed files up
-npm install                   # only if package.json changed
-npx prisma migrate deploy     # only if the schema changed
-npm run build
-systemctl restart lk-legist
-```
-
-The site is briefly down during `restart` (a second or two).
+To confirm which way a flag compiled in, flip it, rebuild, and check the asset
+hash changed — a different hash proves the flag reached the bundle.
 
 ---
 
 ## Troubleshooting
 
-**Service won't start**
-```bash
-journalctl -u lk-legist -n 50 --no-pager
-```
-
-**502 Bad Gateway from Apache** — Node isn't running or is on the wrong port:
-```bash
-systemctl status lk-legist
-ss -tlnp | grep 8004
-```
-
-**"Can't reach database server"** — check the credentials work on their own:
-```bash
-mysql -u lk_legist -p lk_legist -e "SELECT 1;"
-```
-If the password contains `@` or `:`, it must be percent-encoded in `DATABASE_URL`
-(see Step 2).
-
-**Website loads but shows old content after an edit** — the app caches pages.
-`systemctl restart lk-legist` clears it.
-
-**Site shows content but the admin says the database isn't connected** — this is
-by design. The public site falls back to its built-in content so visitors never
-see a broken page. Fix `DATABASE_URL` and restart.
-
-**Port 8004 already taken** — pick 8005, and change it in *both* the systemd
-file (`Environment=PORT=`) and the Apache config (`ProxyPass`).
+| Symptom | Cause |
+| --- | --- |
+| **`/api/...` returns 404 + HTML** | **SPA fallback ate the API.** `ProxyPass` lines missing from the vhost — restore the backup |
+| `/api/...` returns 502 | uvicorn on `:8010` is down. Not this project — check whoever owns the API |
+| Blank page, 404s on `/assets/*` | `DocumentRoot` not pointing at `dist/` |
+| Works on `/`, 404 on refresh at `/clients` | SPA rewrite missing, or `rewrite` module disabled |
+| Old version persists after deploy | `index.html` was cached — check the `Cache-Control` `FilesMatch` blocks |
+| Dashboard/Reports figures look invented | Mock preview is on and someone toggled it. Expected for this review build — look for the banner |
 
 ---
 
-## Working on your own machine
+## First-time deploy checklist (already done — kept for reference)
 
-MySQL on the server only accepts local connections (correctly — it isn't exposed
-to the internet). To develop locally against it, open an SSH tunnel:
+- [x] DNS: `partner.bytefx.com` → `157.245.201.61`
+- [x] SSL already present (`/etc/letsencrypt/live/partner.bytefx.com/`)
+- [x] Confirmed backend serves nothing at `/` and everything under `/api`
+- [x] Backed up the live vhost before editing
+- [x] `dist/` uploaded, owned by `www-data`
+- [x] `apache2ctl configtest` passed, Apache reloaded
+- [x] API, `/docs`, `/health`, SPA root, and deep links all verified
+- [x] Other sites on the box confirmed still up
 
-```bash
-ssh -N -L 3307:127.0.0.1:3306 root@157.245.201.61
-```
+### Still outstanding
 
-Leave that running, and in your **local** `.env` use port **3307**:
-
-```bash
-DATABASE_URL="mysql://lk_legist:ChooseAStrongPassword123@127.0.0.1:3307/lk_legist"
-```
-
-Then `npm run dev` as usual.
-
----
-
-## Security follow-ups
-
-1. **Rotate the MySQL root password** — it has been shared in plain text.
-2. Keep `.env` at `chmod 600`; it is already git-ignored.
-3. The app never uses the root MySQL account.
-4. Consider a firewall so only 22/80/443 are reachable:
-   ```bash
-   ufw allow 22 && ufw allow 80 && ufw allow 443 && ufw enable
-   ```
+- [ ] `VITE_ENABLE_MOCK_PREVIEW=false`, rebuild, redeploy — before real partners
+- [ ] Rotate the MySQL root password (shared in chat; this project never used it)

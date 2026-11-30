@@ -1,0 +1,6 @@
+{
+  "asset": "public/images/welcome-gold-tokens.webp",
+  "tool": "Built-in image_gen",
+  "prompt": "Create one polished 3D asset on a truly transparent background, matching the user's reference of three stacked beveled rounded hexagonal trading metal tokens. The top token is rich satin metallic GOLD engraved with a small ascending candlestick icon, the exact large word 'Gold' and small 'XAUUSD'. Underneath are one silver and one copper token, offset slightly down and right. Three-quarter product view, stack leaning back, beautiful realistic warm studio highlights, crisp chamfered edges, premium restrained materials, entire object visible with generous clear margin. Match the user's provided gold-token image; ignore the other reference showing a man's portrait. No additional objects, no floating particles, no backdrop, no outer text, no heavy cast shadow. Asset for a small professional black-and-gold welcome dialog. Square composition.",
+  "encoding": "480 x 480 WebP, quality 88, alpha preserved"
+}
