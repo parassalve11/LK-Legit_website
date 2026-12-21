@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import BrokerRedirectLink from "./BrokerRedirectLink";
+import { BROKER_LOGIN_LINK, BROKER_REFERRAL_LINK } from "@/lib/broker";
 import styles from "./PartnershipDevices.module.css";
 
 const STEPS = [
@@ -11,8 +12,8 @@ const STEPS = [
 
 export default function PartnershipDevices({ section }) {
   const f = section.fields || {};
-  const registerLink = f.ctaLink || "https://my.bytefx.com/register";
-  const depositLink = f.depositLink || "https://my.bytefx.com/login";
+  const registerLink = f.ctaLink || BROKER_REFERRAL_LINK;
+  const depositLink = f.depositLink || BROKER_LOGIN_LINK;
 
   return (
     <section id="partner" aria-labelledby="partner-heading" className={styles.section}>

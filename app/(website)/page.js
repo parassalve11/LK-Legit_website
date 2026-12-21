@@ -17,6 +17,7 @@ import ChatWidget from "@/components/website/ChatWidget";
 import NewsAlertBar from "@/components/website/NewsAlertBar";
 import SmoothScroll from "@/components/common/SmoothScroll";
 import PartnershipDevices from "@/components/website/PartnershipDevices";
+import { BROKER_REFERRAL_LINK } from "@/lib/broker";
 
 // SEO comes from the database (Settings → SEO), falling back to defaults.
 export async function generateMetadata() {
@@ -32,7 +33,9 @@ export async function generateMetadata() {
 export default async function HomePage() {
   const c = await getLandingContent();
   const s = c.sections;
-  const brokerLoginHref = s.partner?.fields?.depositLink || "https://my.bytefx.com/login";
+  // The navbar swipe button is a sign-up call to action, so it uses the IB
+  // referral link from the partner section, not the plain account login.
+  const brokerActivateHref = s.partner?.fields?.ctaLink || BROKER_REFERRAL_LINK;
   const channelHref = s.videos?.fields?.channelUrl || "https://www.youtube.com/@TradewithLK55";
 
   // Section visibility and order are admin-controlled.
@@ -69,7 +72,7 @@ export default async function HomePage() {
     <div className="relative min-h-screen bg-[#050505] text-[#f2f0eb]" style={{ overflowX: "clip" }}>
       <SmoothScroll />
       <NewsAlertBar />
-      <Header nav={c.nav} siteName={c.settings.siteName} brokerLoginHref={brokerLoginHref} />
+      <Header nav={c.nav} siteName={c.settings.siteName} brokerActivateHref={brokerActivateHref} />
       <main>
         {c.sectionOrder.map((key) => {
           const render = RENDERERS[key];

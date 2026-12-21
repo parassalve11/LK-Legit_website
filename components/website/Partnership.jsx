@@ -2,6 +2,7 @@ import Image from "next/image";
 import { ArrowRight, ArrowUpRight, ShieldCheck } from "lucide-react";
 import { getIcon } from "@/components/common/icons";
 import BrokerActivationSlider from "./BrokerActivationSlider";
+import { BROKER_LOGIN_LINK, BROKER_REFERRAL_LINK } from "@/lib/broker";
 import BrokerRedirectLink from "./BrokerRedirectLink";
 import styles from "./Partnership.module.css";
 
@@ -34,8 +35,8 @@ const CARD_STEPS = [
 
 export default function Partnership({ section, features = [], stats = [], steps = [] }) {
   const f = section.fields || {};
-  const registerLink = f.ctaLink || "https://my.bytefx.com/register";
-  const depositLink = f.depositLink || "https://my.bytefx.com/login";
+  const registerLink = f.ctaLink || BROKER_REFERRAL_LINK;
+  const depositLink = f.depositLink || BROKER_LOGIN_LINK;
   const stepLinks = [registerLink, depositLink, f.unlockLink || "#community"];
   const disclaimers = [f.disclaimer1, f.disclaimer2, f.disclaimer3].filter(Boolean);
   // Restore the original swipe label for databases seeded with the click CTA.
@@ -71,7 +72,7 @@ export default function Partnership({ section, features = [], stats = [], steps 
                   {f.depositText || "Deposit funds"}<ArrowRight size={16} aria-hidden="true" />
                 </a>
                 {f.secondaryCtaText ? (
-                  <a href={f.secondaryCtaLink || "https://my.bytefx.com/login"} target="_blank" rel="noopener noreferrer">
+                  <a href={f.secondaryCtaLink || BROKER_LOGIN_LINK} target="_blank" rel="noopener noreferrer">
                     {f.secondaryCtaText}<ArrowUpRight size={16} aria-hidden="true" />
                   </a>
                 ) : null}

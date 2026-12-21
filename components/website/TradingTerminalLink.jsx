@@ -5,6 +5,7 @@ import Image from "next/image";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
 import { ArrowRight, ChevronsRight } from "lucide-react";
 import styles from "./TradingTerminalLink.module.css";
+import { BROKER_REFERRAL_LINK } from "@/lib/broker";
 
 export default function TradingTerminalLink({ href, compact = false, onClick }) {
   const trackRef = useRef(null);
@@ -37,7 +38,7 @@ export default function TradingTerminalLink({ href, compact = false, onClick }) 
     if (active.current) return;
     active.current = true;
     animate(x, travel, { duration: reducedMotion ? 0 : 0.15 });
-    const destination = href || "https://my.bytefx.com/login";
+    const destination = href || BROKER_REFERRAL_LINK;
     const tab = window.open(destination, "_blank");
     if (tab) tab.opener = null;
     else window.location.assign(destination);
@@ -60,7 +61,7 @@ export default function TradingTerminalLink({ href, compact = false, onClick }) 
         }
       }}
       className={`${styles.capsule}${compact ? ` ${styles.compact}` : ""}`}
-      aria-label="Activate your trading terminal — ByteFX login (opens in a new tab)"
+      aria-label="Activate your trading terminal — ByteFX registration (opens in a new tab)"
       aria-describedby={hintId}
     >
       <motion.span className={styles.fill} style={{ scaleX: fillScale }} aria-hidden="true" />
@@ -93,7 +94,7 @@ export default function TradingTerminalLink({ href, compact = false, onClick }) 
       >
         <ArrowRight size={18} strokeWidth={2.5} />
       </motion.span>
-      <span id={hintId} className="sr-only">Swipe the arrow right toward the devices, or press Enter or Space, to open ByteFX login.</span>
+      <span id={hintId} className="sr-only">Swipe the arrow right toward the devices, or press Enter or Space, to open ByteFX registration.</span>
     </button>
   );
 }

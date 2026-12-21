@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 // The broker partner link is highlighted in ByteFX green on every screen size.
 const isPartner = (n) => n.anchor === "#partner" || /partner/i.test(n.label);
 
-export default function Header({ nav, siteName = "Trade with LK", logoUrl = "/Logo.png", brokerLoginHref }) {
+export default function Header({ nav, siteName = "Trade with LK", logoUrl = "/Logo.png", brokerActivateHref }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(nav?.[0]?.label || "Home");
@@ -81,7 +81,7 @@ export default function Header({ nav, siteName = "Trade with LK", logoUrl = "/Lo
           </nav>
 
           <div className="hidden items-center gap-3 md:flex">
-            <TradingTerminalLink href={brokerLoginHref} compact />
+            <TradingTerminalLink href={brokerActivateHref} compact />
           </div>
 
           <button
@@ -138,7 +138,7 @@ export default function Header({ nav, siteName = "Trade with LK", logoUrl = "/Lo
                 ))}
               </nav>
               <div className="mt-auto flex flex-col gap-3">
-                <TradingTerminalLink href={brokerLoginHref} compact onClick={() => setOpen(false)} />
+                <TradingTerminalLink href={brokerActivateHref} compact onClick={() => setOpen(false)} />
               </div>
             </motion.div>
           </motion.div>
