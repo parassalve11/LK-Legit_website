@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ArrowRight, BookOpenCheck, Brain, Check, ChevronLeft, ChevronRight,
+  ArrowRight, BookOpenCheck, Brain, Check,
   FlaskConical, MousePointer2, NotebookPen, ShieldCheck, X,
 } from "lucide-react";
 import { Reveal } from "@/components/common/Primitives";
@@ -163,72 +162,50 @@ const VISUALS = {
   "visual-pulse": { C: Pulse },
 };
 
-// ── Carousel ──────────────────────────────────────────────────────────────
+// ── Endless loop ──────────────────────────────────────────────────────────
+// The cards slide right to left forever: the strip holds them twice and moves
+// by exactly one set, so the loop is seamless. Hover or keyboard focus pauses
+// it; with reduced motion it becomes a swipeable row instead.
+
+function Card({ step, i, total, ctaText, ctaLink, duplicate }) {
+  const v = VISUALS[step.iconKey] || VISUALS["visual-checklist"];
+  const last = i === total - 1;
+  const external = /^https?:\/\//.test(ctaLink || "");
+  return (
+    <article
+      className={`ts-card${duplicate ? " ts-dup" : ""}`}
+      {...(duplicate
+        ? { "aria-hidden": true, inert: true }
+        : { role: "group", "aria-label": `${i + 1} of ${total}: ${step.meta}` })}
+    >
+      <div className={`ts-visual${v.dark ? " ts-visualDark" : ""}`}>
+        <v.C />
+      </div>
+      <p className="ts-kicker">
+        <span>{String(i + 1).padStart(2, "0")}</span> {step.meta}
+      </p>
+      <h3 className="ts-title">{step.title}</h3>
+      <p className="ts-body">{step.body}</p>
+      {last && ctaText ? (
+        <a
+          href={ctaLink || "#"}
+          className="ts-cta"
+          {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+        >
+          {ctaText} <ArrowRight className="h-4 w-4" />
+        </a>
+      ) : null}
+    </article>
+  );
+}
 
 export default function TradeSystem({ section, steps }) {
   const f = section.fields || {};
-  const trackRef = useRef(null);
-  const [index, setIndex] = useState(0);
-  const [atEnd, setAtEnd] = useState(false);
-  // Where the carousel is heading. Lets rapid prev/next clicks step from the
-  // destination instead of the half-scrolled current position.
-  const target = useRef(0);
-  const settle = useRef(0);
-
-  const cards = () => Array.from(trackRef.current?.querySelectorAll("[data-card]") || []);
-
-  const onScroll = useCallback(() => {
-    const track = trackRef.current;
-    if (!track) return;
-    const list = cards();
-    const padLeft = parseFloat(getComputedStyle(track).scrollPaddingLeft) || 0;
-    const x = track.scrollLeft + padLeft;
-    let best = 0;
-    list.forEach((el, i) => {
-      if (Math.abs(el.offsetLeft - x) < Math.abs(list[best].offsetLeft - x)) best = i;
-    });
-    setIndex(best);
-    setAtEnd(track.scrollLeft + track.clientWidth >= track.scrollWidth - 4);
-    clearTimeout(settle.current);
-    settle.current = setTimeout(() => {
-      target.current = best;
-    }, 150);
-  }, []);
-
-  useEffect(() => {
-    onScroll();
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("resize", onScroll);
-      clearTimeout(settle.current);
-    };
-  }, [onScroll]);
-
-  const goTo = (i) => {
-    const track = trackRef.current;
-    const next = Math.max(0, Math.min(steps.length - 1, i));
-    const el = cards()[next];
-    if (!track || !el) return;
-    target.current = next;
-    const padLeft = parseFloat(getComputedStyle(track).scrollPaddingLeft) || 0;
-    track.scrollTo({ left: el.offsetLeft - padLeft, behavior: "smooth" });
-  };
-
-  const onKeyDown = (e) => {
-    if (e.key === "ArrowRight") {
-      e.preventDefault();
-      goTo(target.current + 1);
-    } else if (e.key === "ArrowLeft") {
-      e.preventDefault();
-      goTo(target.current - 1);
-    }
-  };
-
-  const external = /^https?:\/\//.test(f.ctaLink || "");
+  const props = { total: steps.length, ctaText: f.ctaText, ctaLink: f.ctaLink };
 
   return (
     <section id="system" aria-labelledby="system-title" className="relative overflow-hidden py-20 sm:py-24">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-5 px-4">
+      <div className="mx-auto max-w-6xl px-4">
         <Reveal>
           <p className="eyebrow">{section.eyebrow}</p>
           <h2
@@ -238,83 +215,17 @@ export default function TradeSystem({ section, steps }) {
             {section.title} <span className="text-gold-gradient">{section.subtitle}</span>
           </h2>
         </Reveal>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="ts-nav"
-            aria-label="Previous card"
-            disabled={index === 0}
-            onClick={() => goTo(target.current - 1)}
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-          <button
-            type="button"
-            className="ts-nav"
-            aria-label="Next card"
-            disabled={atEnd}
-            onClick={() => goTo(target.current + 1)}
-          >
-            <ChevronRight className="h-5 w-5" />
-          </button>
+      </div>
+
+      <div className="ts-marquee mt-8" aria-label="Why trading without a system keeps you stuck">
+        <div className="ts-strip" style={{ "--ts-dur": `${Math.max(steps.length, 1) * 8}s` }}>
+          {steps.map((step, i) => (
+            <Card key={step.title} step={step} i={i} {...props} />
+          ))}
+          {steps.map((step, i) => (
+            <Card key={`dup-${step.title}`} step={step} i={i} {...props} duplicate />
+          ))}
         </div>
-      </div>
-
-      <div
-        ref={trackRef}
-        onScroll={onScroll}
-        onKeyDown={onKeyDown}
-        className="ts-track mt-8"
-        role="region"
-        aria-roledescription="carousel"
-        aria-label="Why trading without a system keeps you stuck"
-        tabIndex={0}
-      >
-        {steps.map((step, i) => {
-          const v = VISUALS[step.iconKey] || VISUALS["visual-checklist"];
-          const last = i === steps.length - 1;
-          return (
-            <article
-              key={step.title}
-              data-card
-              className="ts-card"
-              role="group"
-              aria-roledescription="slide"
-              aria-label={`${i + 1} of ${steps.length}: ${step.meta}`}
-            >
-              <div className={`ts-visual${v.dark ? " ts-visualDark" : ""}`}>
-                <v.C />
-              </div>
-              <p className="ts-kicker">
-                <span>{String(i + 1).padStart(2, "0")}</span> {step.meta}
-              </p>
-              <h3 className="ts-title">{step.title}</h3>
-              <p className="ts-body">{step.body}</p>
-              {last && f.ctaText ? (
-                <a
-                  href={f.ctaLink || "#"}
-                  className="ts-cta"
-                  {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                >
-                  {f.ctaText} <ArrowRight className="h-4 w-4" />
-                </a>
-              ) : null}
-            </article>
-          );
-        })}
-      </div>
-
-      <div className="mt-2 flex justify-center gap-1.5">
-        {steps.map((s, i) => (
-          <button
-            key={s.title}
-            type="button"
-            className="ts-dot"
-            aria-label={`Go to card ${i + 1}`}
-            aria-current={i === index}
-            onClick={() => goTo(i)}
-          />
-        ))}
       </div>
     </section>
   );

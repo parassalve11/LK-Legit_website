@@ -1,0 +1,64 @@
+/* Two rows of review cards sliding in opposite directions. Each track holds
+   its cards twice, so moving it by half its width loops seamlessly. */
+.marquee {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+
+.row {
+  overflow: hidden;
+}
+
+.track {
+  display: flex;
+  gap: 20px;
+  width: max-content;
+  padding-block: 4px;
+  animation: slide var(--dur, 45s) linear infinite;
+}
+
+.reverse {
+  animation-direction: reverse;
+}
+
+.row:hover .track,
+.row:focus-within .track {
+  animation-play-state: paused;
+}
+
+@keyframes slide {
+  to {
+    transform: translateX(calc(-50% - 10px));
+  }
+}
+
+.card {
+  width: 340px;
+  flex: none;
+}
+
+@media (max-width: 639px) {
+  .card {
+    width: 280px;
+  }
+}
+
+/* No motion: the rows become swipeable strips instead. */
+@media (prefers-reduced-motion: reduce) {
+  .row {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+  }
+  .track {
+    animation: none;
+  }
+  .card {
+    scroll-snap-align: start;
+  }
+  .duplicate {
+    display: none;
+  }
+}

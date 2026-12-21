@@ -2,10 +2,11 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Star } from "@/components/common/icons";
-import { Loader2, PenLine, X } from "lucide-react";
+import { Loader2, PenLine, Quote, X } from "lucide-react";
 import { Reveal, SectionHeader, GoldButton } from "@/components/common/Primitives";
 import { submitReview } from "@/app/(website)/actions";
 import { cn } from "@/lib/utils";
+import styles from "./Testimonials.module.css";
 
 // Up to six reviews: two 5★, three 4★ and one 3★, newest first. When a rating
 // runs short, the remaining slots are filled from the other reviews.
@@ -54,23 +55,58 @@ function Stars({ value, size = "h-4 w-4" }) {
   );
 }
 
-function ReviewCard({ t }) {
+function ReviewCard({ t, className }) {
   return (
-    <article className="glass-panel-strong flex h-full flex-col rounded-3xl border border-[rgba(212,175,55,0.18)] p-6 transition hover:border-[rgba(245,196,81,0.45)]">
+    <article
+      className={cn(
+        "group relative flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-[linear-gradient(145deg,rgba(255,255,255,0.07),rgba(255,255,255,0.015))] p-6 shadow-[0_20px_50px_-30px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-xl transition duration-300 hover:-translate-y-1 hover:border-[rgba(245,196,81,0.45)]",
+        className,
+      )}
+    >
+      <Quote
+        aria-hidden="true"
+        className="absolute right-5 top-5 h-9 w-9 rotate-180 fill-[rgba(245,196,81,0.12)] text-[rgba(245,196,81,0.18)] transition group-hover:text-[rgba(245,196,81,0.35)]"
+      />
       <Stars value={rating(t)} />
-      <p className="mt-4 line-clamp-6 text-[15px] leading-relaxed text-[#e6e2d6]">&ldquo;{t.quote}&rdquo;</p>
-      <div className="mt-auto flex items-center gap-3 pt-6">
-        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gold-gradient font-display font-bold text-[#0a0805]">
+      <p className="mt-4 line-clamp-5 text-[15px] font-medium leading-relaxed text-[#ece8dc]">{t.quote}</p>
+      <div className="mt-auto flex items-center gap-3 border-t border-white/[0.07] pt-4">
+        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gold-gradient font-display font-bold text-[#0a0805] ring-2 ring-[rgba(245,196,81,0.25)]">
           {t.name.charAt(0).toUpperCase()}
         </div>
         <div className="min-w-0">
-          <div className="truncate text-sm font-semibold text-[#f2f0eb]">{t.name}</div>
+          <div className="truncate text-sm font-bold text-[#f2f0eb]">{t.name}</div>
           {t.role ? (
-            <div className="truncate text-[11px] uppercase tracking-widest text-[#a19c8f]">{t.role}</div>
+            <div className="truncate text-[11px] font-semibold uppercase tracking-widest text-[#a19c8f]">{t.role}</div>
           ) : null}
         </div>
       </div>
     </article>
+  );
+}
+
+/** Repeat a short list until it is long enough to fill a sliding row. */
+function fillRow(list, min = 5) {
+  if (!list.length) return [];
+  const out = [...list];
+  while (out.length < min) out.push(...list);
+  return out;
+}
+
+function MarqueeRow({ items, reverse, seconds }) {
+  const row = fillRow(items);
+  return (
+    <div className={styles.row}>
+      <div className={cn(styles.track, reverse && styles.reverse)} style={{ "--dur": `${seconds}s` }}>
+        {row.map((t, k) => (
+          <ReviewCard key={`a${k}`} t={t} className={styles.card} />
+        ))}
+        {row.map((t, k) => (
+          <div key={`b${k}`} aria-hidden="true" className={cn(styles.card, styles.duplicate)}>
+            <ReviewCard t={t} />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -216,27 +252,57 @@ export default function Testimonials({ section, items }) {
     setOpen(true);
   };
 
+  const half = Math.ceil(showcase.length / 2);
+  const rowA = showcase.length > 3 ? showcase.slice(0, half) : showcase;
+  const rowB = showcase.length > 3 ? showcase.slice(half) : showcase;
+
   return (
-    <section className="relative py-24">
+    <section className="relative overflow-hidden py-24">
+      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[900px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(ellipse,rgba(245,196,81,0.08),transparent_65%)]" />
       <SectionHeader eyebrow={section.eyebrow} title={section.title} gold={section.subtitle} />
 
-      <div className="mt-8 flex justify-center px-4">
-        <GoldButton type="button" onClick={openDialog}>
-          <PenLine className="h-4 w-4" /> Write a review
-        </GoldButton>
-      </div>
+      <div className="relative mx-auto mt-12 grid max-w-7xl grid-cols-1 items-center gap-8 px-4 sm:px-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <Reveal>
+          <div className="relative overflow-hidden rounded-3xl border border-[rgba(212,175,55,0.3)] bg-[linear-gradient(160deg,rgba(245,196,81,0.14),rgba(20,16,8,0.85)_45%,rgba(10,8,5,0.95))] p-8 shadow-[0_30px_70px_-35px_rgba(0,0,0,0.95)] backdrop-blur-xl">
+            <Quote aria-hidden="true" className="h-12 w-12 rotate-180 fill-[#f5c451] text-[#f5c451]" />
+            <h3 className="mt-5 font-display text-2xl font-bold leading-tight text-[#f2f0eb]">
+              Real words from traders learning with LK
+            </h3>
+            <p className="mt-3 text-sm leading-relaxed text-[#c9c4b8]">
+              Learned something from LK&apos;s lessons or live sessions? Share your experience with the community.
+            </p>
+            {showcase.length ? (
+              <div className="mt-6 flex items-center">
+                {showcase.slice(0, 5).map((t, k) => (
+                  <span
+                    key={t.id ?? k}
+                    className="-ml-2 grid h-10 w-10 place-items-center rounded-full bg-gold-gradient font-display text-sm font-bold text-[#0a0805] ring-2 ring-[#120e07] first:ml-0"
+                  >
+                    {t.name.charAt(0).toUpperCase()}
+                  </span>
+                ))}
+                <span className="ml-3 text-xs font-semibold leading-snug text-[#c9c4b8]">
+                  Traders sharing
+                  <br />
+                  their journey
+                </span>
+              </div>
+            ) : null}
+            <GoldButton type="button" onClick={openDialog} className="mt-7 w-full justify-center">
+              <PenLine className="h-4 w-4" /> Write a review
+            </GoldButton>
+          </div>
+        </Reveal>
 
-      {showcase.length ? (
-        <div className="mx-auto mt-10 grid max-w-7xl grid-cols-1 gap-5 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-3">
-          {showcase.map((t, k) => (
-            <Reveal key={t.id ?? `${t.name}-${k}`} delay={Math.min(k, 5) * 0.05} className="h-full">
-              <ReviewCard t={t} />
-            </Reveal>
-          ))}
-        </div>
-      ) : (
-        <p className="mt-10 text-center text-sm text-[#a19c8f]">Be the first to share your experience.</p>
-      )}
+        {showcase.length ? (
+          <div className={styles.marquee}>
+            <MarqueeRow items={rowA} seconds={42} />
+            <MarqueeRow items={rowB} reverse seconds={48} />
+          </div>
+        ) : (
+          <p className="text-center text-sm text-[#a19c8f] lg:text-left">Be the first to share your experience.</p>
+        )}
+      </div>
 
       <ReviewDialog key={dialogKey} open={open} onClose={() => setOpen(false)} />
     </section>

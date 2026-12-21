@@ -233,6 +233,27 @@
   outline: none;
 }
 .ts-track::-webkit-scrollbar { display: none; }
+
+/* Endless right-to-left loop of the system cards (TradeSystem.jsx). */
+.ts-marquee {
+  overflow: hidden;
+  padding-block: 6px 22px;
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.ts-strip {
+  display: flex;
+  gap: 16px;
+  width: max-content;
+  animation: ts-marquee var(--ts-dur, 64s) linear infinite;
+}
+.ts-marquee:hover .ts-strip,
+.ts-marquee:focus-within .ts-strip { animation-play-state: paused; }
+@keyframes ts-marquee { to { transform: translateX(calc(-50% - 8px)); } }
+@media (prefers-reduced-motion: reduce) {
+  .ts-marquee { overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; mask-image: none; padding-inline: 16px; }
+  .ts-strip { animation: none; }
+  .ts-dup { display: none; }
+}
 .ts-track:focus-visible { box-shadow: inset 0 0 0 2px rgba(245, 196, 81, 0.5); }
 
 .ts-card {
@@ -254,6 +275,7 @@
 
 .ts-visual {
   position: relative;
+  flex: none;
   display: grid;
   place-items: center;
   height: 150px;
