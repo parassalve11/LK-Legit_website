@@ -27,8 +27,9 @@ export default function Header({ nav, siteName = "Trade with LK", logoUrl = "/Lo
   return (
     <>
       <header
+        style={{ top: "var(--alert-h, 0px)" }}
         className={cn(
-          "fixed inset-x-0 top-0 z-50 transition-colors duration-500",
+          "fixed inset-x-0 top-0 z-50 transition-[background-color,top] duration-500",
           scrolled
             ? "border-b border-[rgba(212,175,55,0.18)] bg-[rgba(8,7,4,0.94)] lg:bg-[rgba(8,7,4,0.75)] lg:backdrop-blur-xl"
             : "bg-transparent",

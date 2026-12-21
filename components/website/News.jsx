@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { ExternalLink, Loader2 } from "@/components/common/icons";
 import { NEWS_TABS, sampleFor } from "@/lib/news";
+import ImpactCalendar from "./ImpactCalendar";
 import { cn } from "@/lib/utils";
 import TradingViewFrame from "@/components/common/TradingViewFrame";
 
-const TABS = NEWS_TABS;
+const TABS = ["Impact News", "News"];
+const HEADLINES = "Latest"; // /api/news merges all Investing.com feeds for this
 
 // Live prices beside the headlines (TradingView's free Market Overview embed).
 // Only symbols TradingView allows in free embeds; NSE/MCX feeds are licensed.
@@ -28,15 +30,6 @@ const MARKETS_CONFIG = {
   symbolActiveColor: "rgba(245, 196, 81, 0.12)",
   tabs: [
     {
-      title: "Indices",
-      symbols: [
-        { s: "FOREXCOM:DJI", d: "Dow Jones" },
-        { s: "FOREXCOM:SPXUSD", d: "S&P 500" },
-        { s: "FOREXCOM:NSXUSD", d: "Nasdaq 100" },
-        { s: "BSE:SENSEX", d: "Sensex" },
-      ],
-    },
-    {
       title: "Commodities",
       symbols: [
         { s: "OANDA:XAUUSD", d: "Gold" },
@@ -52,6 +45,15 @@ const MARKETS_CONFIG = {
         { s: "FX:GBPUSD", d: "GBP / USD" },
         { s: "FX:USDJPY", d: "USD / JPY" },
         { s: "FX_IDC:USDINR", d: "USD / INR" },
+      ],
+    },
+    {
+      title: "Indices",
+      symbols: [
+        { s: "FOREXCOM:DJI", d: "Dow Jones" },
+        { s: "FOREXCOM:SPXUSD", d: "S&P 500" },
+        { s: "FOREXCOM:NSXUSD", d: "Nasdaq 100" },
+        { s: "BSE:SENSEX", d: "Sensex" },
       ],
     },
     {
@@ -85,31 +87,25 @@ function timeAgo(iso) {
 
 export default function News({ section }) {
   const [tab, setTab] = useState(TABS[0]);
-  const [articles, setArticles] = useState(() => sampleFor(TABS[0]));
+  const [articles, setArticles] = useState(() => sampleFor(NEWS_TABS[0]));
   const [loading, setLoading] = useState(true);
 
+  // Headlines load in the background so the News tab opens instantly.
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-
-    fetch(`/api/news?tab=${encodeURIComponent(tab)}`)
+    fetch(`/api/news?tab=${HEADLINES}`)
       .then((r) => r.json())
       .then((data) => {
-        // Each tab falls back to its own category, never to another tab.
-        if (!cancelled)
-          setArticles(data.articles?.length ? data.articles : sampleFor(tab));
+        if (!cancelled && data.articles?.length) setArticles(data.articles);
       })
-      .catch(() => {
-        if (!cancelled) setArticles(sampleFor(tab));
-      })
+      .catch(() => {})
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
-
     return () => {
       cancelled = true;
     };
-  }, [tab]);
+  }, []);
 
   return (
     <section id="news" className="relative py-24">
@@ -142,7 +138,9 @@ export default function News({ section }) {
 
       <div className="mx-auto mt-10 grid max-w-7xl grid-cols-1 items-start gap-6 px-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="min-w-0">
-          {loading ? (
+          {tab === "Impact News" ? (
+            <ImpactCalendar />
+          ) : loading ? (
             <div className="flex min-h-100 items-center justify-center">
               <Loader2 className="h-8 w-8 animate-spin text-[#f5c451]" />
             </div>
@@ -187,7 +185,7 @@ export default function News({ section }) {
               ))}
             </ul>
           )}
-          {!loading && articles.some((n) => n.src === "Investing.com") ? (
+          {tab === "News" && !loading && articles.some((n) => n.src === "Investing.com") ? (
             <p className="mt-6 text-center text-xs text-[#a19c8f]">
               Headlines from{" "}
               <a

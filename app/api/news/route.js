@@ -156,8 +156,30 @@ async function fromFinnhub(tab, key) {
   }));
 }
 
+/** "Latest": newest headlines across all Investing.com feeds, duplicates removed. */
+async function latestFromInvesting() {
+  const lists = await Promise.allSettled(NEWS_TABS.map((t) => fromInvesting(t)));
+  const seen = new Set();
+  const articles = lists
+    .flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+    .filter((a) => a.url && !seen.has(a.url) && seen.add(a.url))
+    .sort((a, b) => String(b.publishedAt || "").localeCompare(String(a.publishedAt || "")))
+    .slice(0, 8);
+  if (!articles.length) throw new Error("No Investing.com headlines");
+  return articles;
+}
+
 export async function GET(request) {
   const requested = request.nextUrl.searchParams.get("tab");
+
+  if (requested === "Latest") {
+    try {
+      return NextResponse.json({ source: "investing", tab: requested, articles: await latestFromInvesting() });
+    } catch (error) {
+      console.warn("[news] Investing.com latest failed:", error?.message);
+    }
+  }
+
   const tab = NEWS_TABS.includes(requested) ? requested : NEWS_TABS[0];
   const key = process.env.FINNHUB_API_KEY;
 

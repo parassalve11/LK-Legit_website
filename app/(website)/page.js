@@ -14,6 +14,7 @@ import Contact from "@/components/website/Contact";
 import Footer from "@/components/website/Footer";
 import WelcomePoster from "@/components/website/WelcomePoster";
 import ChatWidget from "@/components/website/ChatWidget";
+import NewsAlertBar from "@/components/website/NewsAlertBar";
 import SmoothScroll from "@/components/common/SmoothScroll";
 import PartnershipDevices from "@/components/website/PartnershipDevices";
 
@@ -67,6 +68,7 @@ export default async function HomePage() {
   return (
     <div className="relative min-h-screen bg-[#050505] text-[#f2f0eb]" style={{ overflowX: "clip" }}>
       <SmoothScroll />
+      <NewsAlertBar />
       <Header nav={c.nav} siteName={c.settings.siteName} brokerLoginHref={brokerLoginHref} />
       <main>
         {c.sectionOrder.map((key) => {
