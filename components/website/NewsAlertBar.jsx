@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { clockTime, countdown, loadCalendar } from "@/lib/calendar";
+import { clockTime, countdown, dayLabel, loadCalendar } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
 
 // Thin alert strip above the navbar while a high or medium impact event is
-// close: from 60 minutes before it until 15 minutes after. The header moves
+// coming up: from 24 hours before it until 15 minutes after. The header moves
 // down by --alert-h while the strip is showing.
 
-const BEFORE_MS = 60 * 60_000;
+const BEFORE_MS = 24 * 60 * 60_000;
 const AFTER_MS = 15 * 60_000;
 const DISMISS_KEY = "lk-news-alert-dismissed";
 const BAR_HEIGHT = "38px";
@@ -48,8 +48,8 @@ export default function NewsAlertBar() {
         return t - now <= BEFORE_MS && now - t <= AFTER_MS && !dismissed.includes(e.id);
       })
     : [];
-  // High impact first, then the soonest.
-  active.sort((a, b) => (a.impact === b.impact ? a.time.localeCompare(b.time) : a.impact === "High" ? -1 : 1));
+  // Soonest first; at the same time, High impact before Medium.
+  active.sort((a, b) => a.time.localeCompare(b.time) || (a.impact === b.impact ? 0 : a.impact === "High" ? -1 : 1));
   const top = active[0];
 
   useEffect(() => {
@@ -93,7 +93,7 @@ export default function NewsAlertBar() {
         <span className="mx-1.5 opacity-70">·</span>
         {top.currency} {top.title}
         <span className="mx-1.5 opacity-70">·</span>
-        {clockTime(top.time)}{" "}
+        {dayLabel(top.time, new Date(now))} {clockTime(top.time)}{" "}
         <span className="rounded bg-black/25 px-1.5 py-0.5">{released ? "just released" : left}</span>
         {others > 0 ? <span className="ml-1.5 opacity-80">+{others} more</span> : null}
       </a>
